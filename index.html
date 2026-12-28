@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0c1124" />
+  <script>
+    (function () {
+      var t = 'dark';
+      try { t = localStorage.getItem('youjian_theme') === 'light' ? 'light' : 'dark'; } catch (e) {}
+      document.documentElement.setAttribute('data-theme', t);
+      var m = document.querySelector('meta[name="theme-color"]');
+      if (m) m.setAttribute('content', t === 'light' ? '#f4e8cd' : '#0c1124');
+    })();
+  </script>
+  <meta name="description" content="又见 · 用照片记录城市相遇，在地点范围内上传一张照片，收集专属纪念章。支持个人云备份。" />
+  <title>又见 · 城市打卡地图</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="assets/pixel/art/brand-pin.png" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+  <link rel="preload" href="assets/fonts/fusion-pixel-12px-proportional-zh_hans.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/jersey-15-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/shadcn.css" />
+</head>
+<body>
+  <div class="sh-loader" id="sh-loader" role="status" aria-label="正在加载又见">
+    <div class="sh-loader__grid" aria-hidden="true"></div>
+    <div class="sh-loader__center">
+      <img class="sh-loader__moon" src="assets/pixel/crescent-moon.png" alt="" width="46" height="46" aria-hidden="true" />
+      <div class="sh-loader__word">loading 又见</div>
+      <div class="sh-loader__cells" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
+  <div id="app-frame">
+    <header class="topbar">
+      <div class="topbar-left">
+        <img class="logo" src="assets/pixel/art/brand-pin.png" alt="又见" width="40" height="30" />
+        <div class="titles"><div class="title">又见 <span class="brand-note">CITY STORIES</span></div><div class="subtitle" id="level-subtitle">冒险者 Lv.1</div></div>
+      </div>
+      <div class="topbar-right"><button class="theme-toggle" id="btn-theme" type="button" aria-label="切换主题，当前：深色" aria-pressed="false" title="切换主题，当前：深色"><img class="theme-toggle__icon" id="btn-theme-icon" src="assets/pixel/crescent-moon.png" alt="" width="16" height="16" aria-hidden="true" /><span id="btn-theme-text">深色</span></button><div class="points-pill" title="照片打卡金币"><img class="coin" src="assets/pixel/art/coin.png" alt="金币" width="18" height="18" /><span id="points-value">0</span></div><button class="mini-avatar" id="btn-profile-top" aria-label="编辑个人资料" data-profile-avatar><img class="avatar-placeholder-icon" src="assets/pixel/ui/user.png" alt="探索者头像" width="16" height="16" /></button></div>
+    </header>
+    <main class="content">
+      <section class="view active" id="view-map" aria-label="地图">
+        <div id="map"></div>
+        <div id="map-amap" aria-hidden="true"></div>
+        <div class="perm-card" id="perm-card">
+          <div class="perm-icon"><img class="px-icon" src="assets/pixel/ui/compass.png" alt="指南针" width="38" height="38"></div><h3>开启定位，又见街角</h3>
+          <p>走进地点范围，上传一张打卡地照片。把城市的相遇，收藏成你的专属纪念章。</p>
+          <button class="btn btn-primary btn-block" id="btn-locate">开启定位</button><p class="perm-hint" id="perm-hint"></p>
+          <button class="text-button" id="btn-demo">先体验演示地图 →</button>
+        </div>
+        <div class="map-status" id="map-status" role="status"><span class="dot" id="map-status-dot"></span><span id="map-status-text">开启定位，发现身边的故事</span><span id="current-district" hidden></span></div>
+        <button class="map-mode-btn" id="btn-map-mode" type="button" title="切换现实地图 / 异世界地图" aria-label="切换到异世界地图"><img class="px-icon" id="btn-map-mode-icon" src="assets/pixel/castle-tower.png" alt="" width="18" height="18" aria-hidden="true"><span id="btn-map-mode-text">异世界地图</span></button>
+        <div class="map-attribution" id="map-attribution" hidden></div>
+        <div class="route-chip hidden" id="route-chip" role="status"><span id="route-chip-text"></span><span class="route-mode-chips" id="route-mode-chips"><button type="button" class="chip active" data-route-mode="walking">步行</button><button type="button" class="chip" data-route-mode="riding">骑行</button><button type="button" class="chip" data-route-mode="driving">驾车</button></span><button id="route-clear" aria-label="清除路线">清除</button></div>
+        <div class="map-actions">
+          <button class="fab-mini map-options-toggle" id="btn-map-options" title="功能选项" aria-label="功能选项" aria-controls="map-options" aria-expanded="false"><img class="px-icon" src="assets/pixel/ui/gear.png" alt="" width="16" height="16" aria-hidden="true">功能</button>
+          <button class="fab-mini" id="btn-recenter" title="回到我的位置" aria-label="回到我的位置"><img class="px-icon" src="assets/pixel/ui/target.png" alt="" width="20" height="20" aria-hidden="true"></button>
+          <button class="fab-mini" id="btn-simulate" title="模拟定位/拖动测试" aria-label="模拟定位"><img class="px-icon" src="assets/pixel/ui/flag.png" alt="" width="20" height="20" aria-hidden="true"></button>
+          <button class="fab-mini" id="btn-route-plan" title="自定义路线规划" aria-label="自定义路线规划"><img class="px-icon" src="assets/pixel/ui/compass.png" alt="" width="20" height="20" aria-hidden="true"></button>
+          <button class="fab-mini create-point" id="btn-addpoint" title="在当前位置新建打卡点" aria-label="在当前位置新建打卡点"><span aria-hidden="true">＋</span>新建打卡点</button>
+        </div>
+        <div class="map-options" id="map-options" hidden>
+          <div class="map-options__head"><strong>功能选项</strong><button class="close-button" id="btn-map-options-close" aria-label="关闭功能选项">关闭</button></div>
+          <div class="map-options__row">
+            <div class="map-options__info"><span class="map-options__name"><img class="px-icon" src="assets/pixel/ui/lock.png" alt="" width="16" height="16" aria-hidden="true"> 锁屏到访打卡</span><small id="bg-state-text">检测中…</small></div>
+            <button class="chip" id="btn-bg-toggle" type="button" disabled>…</button>
+          </div>
+          <p class="map-options__hint" id="bg-hint"></p>
+          <div class="map-options__arrivals"><span>最近到访 <b id="arrival-count">0 次</b></span><button class="text-button" id="btn-bg-settings" hidden>系统权限设置 <img class="px-icon" src="assets/pixel/ui/arrow-right.png" alt="" width="13" height="13" aria-hidden="true"></button></div>
+          <ul class="arrival-list" id="arrival-list"><li>开启 Android 后台服务后，在此查看锁屏到访。</li></ul>
+        </div>
+        <div class="route-planner" id="route-planner" hidden>
+          <div class="route-planner__head"><strong>自定义路线</strong><button class="close-button" id="route-planner-close" type="button" aria-label="关闭路线规划">关闭</button></div>
+          <div class="route-planner__row">
+            <select class="field" id="route-planner-point" aria-label="选择地点"></select>
+            <button class="btn btn-ghost" id="route-planner-add" type="button">添加</button>
+            <button class="text-button" id="route-planner-mypos" type="button">用我的位置</button>
+          </div>
+          <ol class="route-planner__stops" id="route-planner-stops"></ol>
+          <p class="field-hint">按顺序经过这些地点；第 1 个是起点。出行方式用路线条的步行 / 骑行 / 驾车 chip 切换。</p>
+          <div class="row-btns"><button class="text-button" id="route-planner-clear" type="button">清空</button><button class="btn btn-primary" id="route-planner-go" type="button">开始规划</button></div>
+        </div>
+        <div class="checkin-panel" id="checkin-panel">
+          <div class="today-hint" id="today-hint"></div>
+          <div class="panel-head"><div><div class="panel-name" id="panel-name">附近暂无打卡点</div><div class="panel-dist" id="panel-dist">移动以探索附近地点</div></div><div class="panel-reward" id="panel-reward">—</div></div>
+          <div class="panel-note"><span class="photo-rule"><img class="px-icon" src="assets/pixel/ui/camera.png" alt="" width="14" height="14" aria-hidden="true"> 1 张地点照片，解锁成就与收藏</span><span class="panel-links"><button class="text-button" id="btn-panel-nav" type="button" hidden><img class="px-icon" src="assets/pixel/ui/compass.png" alt="" width="13" height="13" aria-hidden="true"> 导航</button><button class="text-button" id="panel-edit" hidden>编辑打卡点</button></span></div>
+          <div class="panel-actions" id="panel-actions" hidden>
+            <button class="btn btn-battle" id="btn-challenge" type="button" hidden>挑战 BOSS</button>
+            <button class="btn btn-talk" id="btn-talk" type="button" hidden>对话</button>
+          </div>
+          <button class="btn btn-checkin" id="btn-checkin" disabled><span id="btn-checkin-text">未在范围内</span></button>
+        </div>
+      </section>
+
+      <section class="view" id="view-points" aria-label="打卡点">
+        <div class="page-kicker">EXPLORE YOUR CITY</div><div class="list-head page-title"><h2>下一站，去哪儿？</h2><span class="muted" id="points-count">0 个</span></div>
+        <div class="sh-ticker" aria-hidden="true"><div class="sh-ticker__track">
+          <span>CITY STORIES</span><span>又见</span><span>EXPLORE YOUR CITY</span><span>ONE PHOTO · ONE MEMORY</span><span>一张照片 · 一次相遇</span><span>YOUR CITY PASSPORT</span>
+          <span>CITY STORIES</span><span>又见</span><span>EXPLORE YOUR CITY</span><span>ONE PHOTO · ONE MEMORY</span><span>一张照片 · 一次相遇</span><span>YOUR CITY PASSPORT</span>
+        </div></div>
+        <label class="search-box"><span>搜索</span><input id="point-search" type="search" placeholder="搜索名称、描述、地址或类别" aria-label="搜索地点" /></label>
+        <div class="filter-row" id="point-filters"><button class="filter-chip active" data-point-filter="all">全部</button><button class="filter-chip" data-point-filter="custom">我创建的</button><button class="filter-chip" data-point-filter="near">附近</button><button class="filter-chip" data-point-filter="saved"><img class="px-icon" src="assets/pixel/ui/heart.png" alt="" width="14" height="14" aria-hidden="true"> 想去</button><button class="filter-chip" data-point-filter="visited">已打卡</button></div>
+        <div class="network-note" id="network-note" role="status">定位后会自动联网拉取并生成附近地点 · &copy; 高德地图</div>
+        <div class="nearby-actions"><button class="text-button" id="btn-nearby-refresh" type="button">刷新附近</button><button class="text-button" id="btn-nearby-more" type="button">加载更多</button></div>
+        <div class="cards" id="points-list"></div>
+      </section>
+
+      <section class="view" id="view-social" aria-label="旅迹">
+        <div class="social-heading"><div><div class="page-kicker" id="social-kicker">LITTLE MOMENTS, BIG CITY</div><h2 id="social-title">把相遇，留在旅迹</h2></div><span class="pixel-spark"><img class="px-icon" src="assets/pixel/stardust.png" alt="" width="38" height="38" aria-hidden="true"></span></div>
+        <p class="social-intro" id="social-intro">一张照片，一段走过城市的故事。</p>
+        <div class="community-notice" id="social-notice">本机互动空间 · 本地用户随机打卡；你的旅迹可备份到专属云端。</div>
+        <div class="story-strip" id="story-strip"></div>
+        <div class="challenge-card"><div><span class="eyebrow" id="challenge-kicker">本周灵感 / 无时间限制</span><h3 id="challenge-title">城市的三次相遇</h3><p>完成 3 个不同地点的照片打卡</p><div class="challenge-track"><span id="challenge-bar"></span></div><span class="challenge-progress" id="challenge-progress">0 / 3 个地点</span></div><div class="challenge-art"><img class="px-icon" src="assets/pixel/ui/camera.png" alt="拍照打卡" width="43" height="43"><span>GO OUT<br />LOOK UP</span></div></div>
+        <div class="compose-card"><div class="avatar" data-profile-avatar><img class="avatar-placeholder-icon" src="assets/pixel/ui/user.png" alt="探索者头像" width="16" height="16" /></div><button id="btn-compose" class="compose-invite"><span id="compose-main">今天在哪里，遇见了好风景？</span><small id="compose-sub">前往地图，上传照片留下旅迹 →</small></button></div>
+        <div class="tavern-panels" id="tavern-panels" hidden>
+          <div class="card tavern-board" id="tavern-bounty"></div>
+          <div class="card tavern-board" id="tavern-regulars"></div>
+        </div>
+        <div class="filter-row" id="feed-filters"><button class="filter-chip active" data-feed-filter="all">发现</button><button class="filter-chip" data-feed-filter="following">关注</button><button class="filter-chip" data-feed-filter="mine">我的旅迹</button></div>
+        <div class="feed" id="social-feed"></div>
+      </section>
+
+      <section class="view" id="view-rewards" aria-label="奖励">
+        <div class="page-kicker">YOUR CITY PASSPORT</div>
+        <div class="daily card" id="daily-card" aria-label="每日任务"></div>
+        <div class="profile-hero card"><div class="hero-row"><button class="avatar avatar-edit" data-profile-avatar data-edit-profile aria-label="编辑头像"><img class="avatar-placeholder-icon" src="assets/pixel/ui/user.png" alt="探索者头像" width="16" height="16" /></button><div class="hero-info"><div class="hero-title-line"><span class="hero-title" data-profile-name>探索者</span><span class="equip-title" data-equip-title hidden></span></div><div class="hero-sub" id="hero-level">冒险者 Lv.1</div></div><div class="hero-points"><div class="num" id="hero-points">0</div><div class="lbl">金币</div></div></div><div class="progress-wrap"><div class="progress-meta"><span id="prog-cur">0</span><span id="prog-next">离下一级还差 50 经验</span></div><div class="progress"><div class="progress-bar" id="prog-bar" style="width:0%"></div></div></div></div>
+        <div class="stats-row"><div class="stat card"><div class="num" id="stat-checkins">0</div><div class="lbl">照片打卡</div></div><div class="stat card"><div class="num" id="stat-places">0</div><div class="lbl">照片解锁</div></div></div>
+        <div class="card attr-card" id="attr-card" aria-label="属性点"></div>
+        <div class="card expedition-card" id="expedition-card" aria-label="异界远征"></div>
+        <div class="card shop-card" id="shop-card" aria-label="异世界商店"></div>
+        <div class="rule-banner"><img class="px-icon" src="assets/pixel/ui/camera.png" alt="" width="14" height="14" aria-hidden="true"> 到达地点 + 上传 1 张照片 = 成就与纪念章</div>
+        <div class="list-head"><h2>图鉴册</h2><span class="muted" id="codex-summary"></span></div>
+        <div class="codex" id="codex-grid"></div>
+        <div class="list-head"><h2>异世界图鉴</h2><span class="muted" id="otherworld-summary"></span></div>
+        <div class="codex otherworld" id="otherworld-grid"></div>
+        <div class="list-head"><h2>地点藏品</h2><span class="muted" id="souvenir-count">0 枚</span></div><div class="souvenirs" id="souvenir-grid"></div>
+        <div class="list-head"><h2>打卡记录</h2></div><div class="cards" id="history-list"></div>
+        <details class="legacy-note" id="legacy-records" hidden><summary>升级前的历史数据</summary><p id="legacy-summary"></p><p>旧记录继续保留；新版成就和收藏只计算照片打卡。</p></details>
+      </section>
+
+      <section class="view" id="view-me" aria-label="我的">
+        <div class="profile-settings card" id="profile-settings"><div class="page-kicker">HELLO, EXPLORER</div><div class="profile-edit-row"><button class="avatar profile-avatar" id="btn-avatar" data-profile-avatar aria-label="更换自定义头像"><img class="avatar-placeholder-icon" src="assets/pixel/ui/user.png" alt="探索者头像" width="16" height="16" /></button><div><div class="me-name-line"><h2 data-profile-name>探索者</h2><span class="equip-title" data-equip-title hidden></span></div><button class="text-button" id="btn-avatar-upload">上传我的头像 <img class="px-icon" src="assets/pixel/ui/arrow-right.png" alt="" width="13" height="13" aria-hidden="true"></button><p class="field-hint">仅支持上传照片作为头像：JPG / PNG / WebP / GIF，自动裁成方形</p></div></div><input type="file" id="avatar-input" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden /><form id="profile-form"><label class="field-label" for="profile-name">昵称</label><input class="field" id="profile-name" maxlength="24" required autocomplete="nickname" /><label class="field-label" for="profile-bio">一句话介绍</label><textarea class="field" id="profile-bio" maxlength="120" rows="2" placeholder="说说你的城市探索宣言"></textarea><button class="btn btn-primary btn-block" type="submit">保存个人资料</button></form></div>
+        <div class="card me-card"><div class="me-row"><span class="me-ic"><img class="px-icon" src="assets/pixel/ui/user.png" alt="" width="18" height="18" aria-hidden="true"></span><span>本地身份</span><span class="muted" id="me-name">探索者</span></div><div class="me-row"><span class="me-ic"><img class="px-icon" src="assets/pixel/ui/medal.png" alt="" width="18" height="18" aria-hidden="true"></span><span>冒险者等级</span><span class="muted" id="me-level">冒险者 Lv.1</span></div><div class="me-row"><span class="me-ic"><img class="px-icon" src="assets/pixel/ui/pin.png" alt="" width="18" height="18" aria-hidden="true"></span><span>照片解锁地点</span><span class="muted" id="me-places">0</span></div><div class="me-row"><span class="me-ic"><img class="px-icon" src="assets/pixel/ui/medal.png" alt="" width="18" height="18" aria-hidden="true"></span><span>已收藏纪念章</span><span class="muted" id="me-souvenirs">0</span></div><div class="me-row"><span class="me-ic"><img class="px-icon" src="assets/pixel/ui/flag.png" alt="" width="18" height="18" aria-hidden="true"></span><span>模拟定位</span><span class="muted" id="me-sim">关闭</span></div><div class="me-row"><span class="me-ic"><img class="px-icon" src="assets/pixel/ui/pushpin.png" alt="" width="18" height="18" aria-hidden="true"></span><span>真实地点</span><span class="muted" id="me-points">0</span></div></div>
+        <div class="card amap-settings" id="amap-settings"><div class="section-title"><h3>高德地图密钥</h3><span class="status-chip" id="amap-badge">未配置</span></div><p class="section-description">BYOK：填你自己的高德「Web端 (JS API)」key 与安全密钥；不填则用旧版免 key 地图。</p><form id="amap-form"><label class="field-label" for="amap-jskey">JS API key</label><input class="field" id="amap-jskey" type="text" autocomplete="off" placeholder="高德 Web端 (JS API) key" /><label class="field-label" for="amap-security">securityJsCode</label><input class="field" id="amap-security" type="password" autocomplete="off" placeholder="安全密钥（走 serviceHost 时不用填）" /><label class="field-label" for="amap-service">serviceHost</label><input class="field" id="amap-service" type="url" placeholder="https://你的服务器/_AMapService" /><p class="field-hint">securityJsCode 只在服务端拼 jscode 时由 cloud-server 使用；前端只拿 serviceHost。保存后刷新页面生效。</p><div class="row-btns"><button class="btn btn-ghost" id="btn-amap-test" type="button">测试连接</button><button class="btn btn-primary" type="submit">保存</button></div></form><p class="cloud-status" id="amap-status" role="status">未填 key：使用旧版免 key 地图。</p></div>
+        <div class="card cloud-card" id="cloud-settings"><div class="section-title"><h3><img class="px-icon" src="assets/pixel/ui/cloud.png" alt="" width="18" height="18" aria-hidden="true"> 专属云服务器</h3><span class="status-chip" id="cloud-badge">未绑定</span></div><p class="section-description">把照片、头像、成就和旅迹备份到你自己的服务器。</p><form id="cloud-form"><label class="field-label" for="cloud-url">服务器地址</label><input class="field" id="cloud-url" type="url" placeholder="https://backup.example.com" autocomplete="url" /><label class="field-label" for="cloud-space">个人空间 ID</label><input class="field" id="cloud-space" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,63}" maxlength="64" placeholder="my-city-passport" /><label class="field-label" for="cloud-token">访问密钥</label><div class="password-row"><input class="field" id="cloud-token" type="password" placeholder="服务器 CLOUD_TOKEN" autocomplete="off" /><button type="button" class="chip" id="btn-token-toggle" aria-label="显示访问密钥">显示</button></div><p class="field-hint">密钥保存在此浏览器，不会包含在导出的备份中。请在自己的设备上绑定。</p><label class="check-label"><input id="cloud-auto" type="checkbox" checked /> 资料或打卡更新后自动备份</label><label class="check-label"><input id="cloud-proxy" type="checkbox" checked /> 优先通过专属服务器抓取地点（失败时自动改用公共地图节点直连）</label><div class="row-btns"><button class="btn btn-ghost" id="btn-cloud-test" type="button">测试连接</button><button class="btn btn-primary" type="submit">保存并绑定</button></div></form><p class="cloud-status" id="cloud-status" role="status">填写地址后测试连接；需部署又见云端接口。</p><div class="row-btns cloud-actions"><button class="btn btn-ghost" id="btn-cloud-backup">立即备份</button><button class="btn btn-ghost" id="btn-cloud-restore">从云端恢复</button><button class="text-button" id="btn-cloud-unbind">解除绑定</button></div><details class="cloud-help"><summary>服务器接口与部署</summary><p>随附云服务支持 Bearer 鉴权、30 MB 备份包、照片保存和地点抓取代理。生产部署请使用 HTTPS，并把本站来源添加到 ALLOWED_ORIGINS。</p><code>GET /api/v1/health<br />PUT /api/v1/backups/:space<br />GET /api/v1/backups/:space<br />POST /api/v1/poi</code><p>手机真实定位需要 HTTPS；演示模式可免定位体验。</p></details></div>
+        <div class="card tips-card"><h3><img class="px-icon" src="assets/pixel/ui/camera.png" alt="" width="18" height="18" aria-hidden="true"> 用一张照片，记录一次到达</h3><ol><li>开启定位，走进打卡地点的范围。</li><li>点击「上传照片打卡」，选择或拍摄一张地点照片。</li><li>保存照片后领取金币、集齐奖励与地点纪念章。</li><li>选择加入旅迹，记录心情；也能导出照片明信片。</li></ol><p class="field-hint">演示定位可体验全部流程，记录会标记为“演示”。照片存在不等于地点真实性审核。</p></div>
+        <div class="card danger-card"><h3>数据管理</h3><p class="muted">状态保存在本机，照片保存在 IndexedDB。清除浏览器数据会丢失本机内容，请及时备份。</p><div class="row-btns"><button class="btn btn-ghost" id="btn-export">导出完整备份</button><button class="btn btn-ghost" id="btn-import">导入备份</button></div><input id="backup-input" type="file" accept="application/json,.json" hidden /><div class="row-btns management-actions"><button class="btn btn-danger" id="btn-clear">清空打卡记录</button></div></div>
+        <p class="footer-note">又见 · 收藏相遇，也保有自己的数据</p>
+      </section>
+    </main>
+    <nav class="tabbar" aria-label="主导航"><button class="tab active" data-view="map"><span class="ic"><img class="px-icon" src="assets/pixel/ui/map.png" alt="" width="22" height="22" aria-hidden="true"></span><span class="lb">地图</span></button><button class="tab" data-view="points"><span class="ic"><img class="px-icon" src="assets/pixel/ui/pin.png" alt="" width="22" height="22" aria-hidden="true"></span><span class="lb">探索</span></button><button class="tab" data-view="social"><span class="ic"><img class="px-icon" id="tab-social-icon" src="assets/pixel/stardust.png" alt="" width="22" height="22" aria-hidden="true"></span><span class="lb">旅迹</span></button><button class="tab" data-view="rewards"><span class="ic"><img class="px-icon" src="assets/pixel/ui/trophy.png" alt="" width="22" height="22" aria-hidden="true"></span><span class="lb">藏品</span></button><button class="tab" data-view="me"><span class="ic"><img class="px-icon" src="assets/pixel/ui/user.png" alt="" width="22" height="22" aria-hidden="true"></span><span class="lb">我的</span></button></nav>
+
+    <div class="modal-overlay" id="checkin-modal" hidden><section class="modal-card photo-modal" role="dialog" aria-modal="true" aria-labelledby="checkin-modal-title" tabindex="-1"><div class="modal-head"><div><div class="page-kicker">ONE PHOTO, ONE MEMORY</div><h2 id="checkin-modal-title">留下一张地点照片</h2></div><button class="close-button" data-close-modal aria-label="关闭照片打卡">关闭</button></div><p class="modal-place" id="checkin-place"></p><p class="field-hint">照片成功保存在本机后，才会解锁成就和收藏。</p><label class="photo-picker" id="photo-picker" for="checkin-photo-input"><span class="photo-picker-empty"><span>＋</span>上传一张打卡地照片<small>可从相册选择，或用手机拍摄 · 最大 20 MB</small></span><img id="checkin-photo-preview" class="real-photo" alt="打卡照片预览" hidden /></label><input id="checkin-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden /><div class="photo-picker-actions"><button class="text-button" id="btn-photo-remove" hidden>移除照片</button><span class="field-hint" id="photo-size-hint"></span></div><label class="field-label" for="checkin-caption">这一刻的心情 <span class="muted">（选填）</span></label><textarea class="field" id="checkin-caption" rows="2" maxlength="280" placeholder="今天的城市，也有一点小惊喜…"></textarea><label class="check-label"><input type="checkbox" id="checkin-share" checked /> 加入我的旅迹动态（本机保存）</label><p class="form-error" id="checkin-error" role="alert"></p><button class="btn btn-primary btn-block" id="btn-photo-submit" disabled>先选择一张照片</button></section></div>
+    <div class="modal-overlay" id="battle-modal" hidden><section class="modal-card battle-card" role="dialog" aria-modal="true" aria-labelledby="battle-title" tabindex="-1"><div class="modal-head"><div><div class="page-kicker">BOSS BATTLE</div><h2 id="battle-title">挑战 BOSS</h2></div><button class="close-button" data-close-modal aria-label="关闭挑战弹窗">关闭</button></div><p class="modal-place" id="battle-place"></p><p class="npc-intro" id="battle-intro"></p><div class="battle-hint" id="battle-hint"></div><p class="field-hint" id="battle-desc"></p><div class="battle-timer" id="battle-timer" hidden><div class="battle-timer__head"><span>原地停留倒计时</span><strong id="battle-timer-text">00:00</strong></div><div class="battle-timer__bar"><i id="battle-timer-bar"></i></div></div><p class="battle-status" id="battle-status" role="status"></p><div class="row-btns"><button class="btn btn-primary" id="btn-battle-start" type="button">开始挑战</button><button class="btn btn-ghost" id="btn-battle-nav" type="button">导航</button><button class="btn btn-ghost" id="btn-battle-cancel" type="button" hidden>放弃挑战</button></div></section></div>
+    <div class="modal-overlay" id="npc-modal" hidden><section class="modal-card npc-card" role="dialog" aria-modal="true" aria-labelledby="npc-title" tabindex="-1"><div class="modal-head"><div><div class="page-kicker" id="npc-kicker">NPC</div><h2 id="npc-title">对话</h2></div><button class="close-button" data-close-modal aria-label="关闭 NPC 对话">关闭</button></div><p class="modal-place" id="npc-place"></p><p class="npc-intro" id="npc-intro"></p><p class="npc-line" id="npc-line"></p><div class="npc-task" id="npc-task"></div><div class="row-btns"><button class="btn btn-ghost" id="btn-npc-nav" type="button">导航</button><button class="btn btn-ghost" id="btn-npc-companion" type="button" hidden>同行</button></div></section></div>
+    <div class="modal-overlay" id="photo-viewer" hidden><section class="modal-card viewer-card" role="dialog" aria-modal="true" aria-label="打卡照片" tabindex="-1"><div class="modal-head"><h2 id="viewer-title">城市的相遇</h2><button class="close-button" data-close-modal aria-label="关闭照片查看">关闭</button></div><img class="real-photo" id="viewer-image" alt="打卡照片" /><p id="viewer-caption"></p><button class="btn btn-primary btn-block" id="btn-postcard">下载照片明信片 <img class="px-icon" src="assets/pixel/ui/arrow-right.png" alt="" width="13" height="13" aria-hidden="true"></button></section></div>
+    <div class="reward-overlay" id="reward-overlay" role="dialog" aria-modal="true" aria-labelledby="reward-title"><div class="reward-box" tabindex="-1"><div class="confetti" id="confetti"></div><div class="reward-emoji" id="reward-emoji"><img class="px-icon" src="assets/pixel/ui/party.png" alt="打卡成功" width="56" height="56"></div><div class="reward-title" id="reward-title">照片打卡成功！</div><div class="reward-detail" id="reward-detail"></div><div class="reward-prize" id="reward-prize"></div><div class="reward-points" id="reward-points">+10 <img class="px-icon" src="assets/pixel/ui/coin.png" alt="金币" width="20" height="20"></div><div class="reward-badges" id="reward-badges"></div><button class="btn btn-primary btn-block" id="btn-reward-ok">收下奖励</button></div></div>
+    <dialog class="modal-card point-editor" id="point-editor" aria-labelledby="point-editor-title">
+      <form id="point-form">
+        <div class="modal-head">
+          <div><div class="page-kicker">MY PLACES</div><h2 id="point-editor-title">新建打卡点</h2></div>
+          <button type="button" class="close-button" data-point-cancel aria-label="关闭地点编辑">关闭</button>
+        </div>
+        <div class="point-location">
+          <img src="assets/pixel/art/brand-pin.png" width="38" height="30" alt="又见" />
+          <div><strong id="point-location-label"></strong><small id="point-coords"></small></div>
+        </div>
+        <label class="field-label" for="point-name">打卡点名称</label>
+        <input class="field" id="point-name" required maxlength="40" autocomplete="off" placeholder="例如，河边的长椅" />
+        <div class="point-field-heading"><label class="field-label" for="point-desc">地点描述 <span class="muted">（选填）</span></label><span class="field-hint" id="point-desc-count">0 / 280</span></div>
+        <textarea class="field" id="point-desc" rows="3" maxlength="280" placeholder="写下这里的风景，或是下次还想来的理由…"></textarea>
+        <div class="point-field-heading"><span class="field-label">地点照片 <span class="muted">（选填）</span></span><button class="text-button" type="button" id="point-photo-remove" hidden>移除照片</button></div>
+        <input id="point-photo-input" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden />
+        <button type="button" class="photo-picker" id="point-photo-picker" aria-label="上传地点照片">
+          <span class="photo-picker-empty"><span aria-hidden="true">＋</span>上传地点照片<small>选择或拍摄 1 张照片 · 最大 20 MB</small></span>
+          <img class="real-photo" id="point-photo-preview" alt="地点照片预览" hidden />
+          <span class="change-cover" hidden>更换照片</span>
+        </button>
+        <p class="field-hint" id="point-photo-hint" role="status"></p>
+        <p class="form-error" id="point-error" role="alert"></p>
+        <div class="point-editor-actions">
+          <button type="button" class="btn btn-ghost" data-point-cancel>取消</button>
+          <button type="submit" class="btn btn-primary" id="point-submit">保存打卡点</button>
+        </div>
+      </form>
+    </dialog>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="js/storage.js"></script><script src="js/pixel-icons.js"></script><script src="js/geo.js"></script><script src="js/poi.js"></script><script src="js/rewards.js"></script><script src="js/map-amap.js"></script><script src="js/map.js"></script><script src="js/art.js"></script><script src="js/media.js"></script><script src="js/cloud.js"></script><script src="js/community.js"></script><script src="js/background.js"></script>  <script src="js/point-editor.js"></script><script src="js/theme.js"></script><script src="js/ui-motion.js"></script><script src="js/app.js"></script>
+  <script>if ('serviceWorker' in navigator && location.hostname !== 'appassets.androidplatform.net') window.addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+# 子代理 / 浏览器验收 / 像素搜图留下的临时产物（不入库）。
+# 约定：临时产物一律放 .scratch/_tmp/（已忽略），不要落进 feature 目录。
+.scratch/_tmp/
+.scratch/edge-*/
+.scratch/shots/
+.scratch/shots-report.json
+.scratch/pixel-out/
+.scratch/pixel-pick/
+.scratch/pal-downloads/
+.scratch/px/
+.scratch/*.diff
+.scratch/*.log
+.scratch/preview.*
+.scratch/verify-*
+.scratch/pal-process.mjs
+.scratch/*.cjs
