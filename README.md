@@ -143,18 +143,8 @@ python -m http.server 8080
 运行 `node tests/test_core.cjs` 可验证地点坐标、编辑冲突、照片换存失败回滚、备份恢复和旧数据兼容，并串联金币 / 经验 / 冒险者等级 / 属性强度 / NPC / BOSS 战斗 / 故事任务 / 同行 / 讨伐记录 / 异界远征 / 异世界图鉴 / 异世界商店 / 收尾回归。
 完整检查：`node tools/check.cjs`（默认全量 = JS 语法 + test_core + check_refs + check_css_tokens + test_generation + test_network；`--fast` = JS 语法 + test_core + check_refs + check_css_tokens）；`.githooks/pre-commit` 已通过 `git config core.hooksPath .githooks` 启用。
 
----
 
-## 七、安装为 App
-
-- **Android 前台服务版（推荐，锁屏可记到访）**：`android/` 目录已附带 WebView + 前台定位服务壳。当前 Android 版本 **V1.4.0**（`android/app/build.gradle`：`versionName '1.4.0'` / `versionCode 10`）。`node tools/sync_android.mjs` 同步网页资产，再用 Gradle/Android Studio 打包（见 [docs/Android后台定位.md](./docs/Android后台定位.md)）。
-- **PWA**：菜单 →「添加到主屏幕 / 安装应用」。Android/Chrome、iOS/Safari 均可，但 **PWA 拿不到锁屏后台定位**。
-
-## 八、更多路线
-
-见 [优化建议.md](./docs/优化建议.md)：Capacitor / React Native / Flutter 三条路线，以及后端反作弊、合规等生产级建议。
-
-## 九、高德地图接入（V1.4.0 · 路线 B）
+## 七、高德地图接入（V1.4.0 · 路线 B）
 
 现实地图改为**高德 JS API 2.0**（双容器 `#map-amap`；异世界地图继续 Leaflet + MapLibre），POI / 路线 / 行政区划走**高德 Web 服务 API**。
 **BYOK**：在「我的 → 高德地图密钥」填 `JS API key` / `securityJsCode` / `serviceHost`（存 localStorage；开源版本不带任何 key）；不填或加载失败 → 旧 Leaflet 免 key 地图 + 一行提示。
