@@ -6,7 +6,7 @@
 >
 > 网站已从旧名「图打卡」更名为「又见」；坐标、地点字段与地图显示已统一，见下文「坐标与数据约定」。
 >
-> 在线版本：<https://restinriver.github.io/youjian-city-stories/>（GitHub Pages 自动部署，见 `.github/workflows/pages.yml`）。
+> 在线版本：<https://restinriver.github.io/youjian-city-stories/>（GitHub Pages，main 分支直出）。
 
 ---
 
